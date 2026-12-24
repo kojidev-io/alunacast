@@ -28,19 +28,31 @@ docker compose up -d --build
 docker compose logs app | grep "SETUP TOKEN"
 ```
 
-Open `http://YOUR-VPS-IP` and create the admin account with that token.
+The app listens on `127.0.0.1:8080` of the VPS only. Set up nginx as below, then open your domain and
+create the admin account with that token.
 
-### HTTPS
+### nginx and HTTPS
 
-Without a domain, your password and stream keys travel over plain HTTP. Use that only for a quick test.
+Point a domain at the VPS and add this site to nginx:
 
-Point a domain at the VPS, create a file named `.env` next to `compose.yml`, and run `docker compose up -d`:
+```nginx
+server {
+    listen 80;
+    server_name stream.example.com;
 
+    # Uploads arrive in chunks of up to 16 MB; the nginx default is 1 MB.
+    client_max_body_size 17m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
 ```
-DOMAIN=stream.example.com
-```
 
-Caddy gets the certificate by itself. Ports 80 and 443 must be open.
+Reload nginx, then get a certificate, for example with `sudo certbot --nginx -d stream.example.com`.
+Without HTTPS, your password and stream keys travel over plain HTTP.
 
 ### Small servers
 
@@ -65,7 +77,6 @@ A video cannot be deleted while a stream uses it, and a running stream must be s
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DOMAIN` | empty | Domain for HTTPS (in `.env`) |
 | `ALUNACAST_IMAGE` | `alunacast:local` | Image to run (in `.env`) |
 | `DATA_DIR` | `data` (`/data` in Docker) | Database, videos, and secret key |
 | `BIND` | `127.0.0.1:8080` (`0.0.0.0:8080` in Docker) | Address the server listens on |
