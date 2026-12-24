@@ -1,0 +1,36 @@
+@media (max-width: 1279px) {
+  .panels { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Icons only. Phones use the bottom bar instead. */
+@media (min-width: 768px) {
+  .shell.collapsed { grid-template-columns: 64px minmax(0, 1fr); }
+  .collapsed .brand { justify-content: center; padding: 0; }
+  .collapsed .sidebar nav { padding: 16px 0 0; }
+  .collapsed .sidebar a { justify-content: center; padding: 0; border-right: 3px solid transparent; border-radius: 0; }
+  .collapsed :is(.sidebar a span, .brand-text, .nav-label, .side-status) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 767px) {
+  h1 { font-size: 28px; }
+  .shell { display: block; }
+  .sidebar { position: fixed; top: auto; bottom: 0; left: 0; right: 0; z-index: 2; height: auto; border-right: 0; border-top: 1px solid var(--border); }
+  .brand, .nav-label, .side-status { display: none; }
+  .sidebar nav { flex-direction: row; padding: 0; }
+  .sidebar a { flex: 1; flex-direction: column; gap: 2px; padding-block: 8px; font-size: 12px; border: 0; }
+  .sidebar a span { position: static; width: auto; height: auto; clip-path: none; }
+  .sidebar a .count { display: none; }
+  .topbar { padding: 0 16px; }
+  .sidebar-toggle, .user, .account .lucide { display: none; }
+  .account.ghost { padding: 0; }
+  main { padding: 24px 16px 96px; }
+  .stats { gap: 12px; }
+  .stat.card { padding: 16px; }
+  .table-card :is(th, td):nth-child(3), .table-card :is(th, td):nth-child(4) { display: none; }
+}
+@media (pointer: coarse) {
+  button, .button, input:not([type='checkbox']), select, .check { height: 44px; min-width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+  article.card:hover { transform: none; }
+}

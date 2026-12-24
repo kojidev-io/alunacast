@@ -1,0 +1,11 @@
+target/
+data/
+/caddy
+/web/node_modules
+/web/dist
+.env
+
+# Logs and operating system files
+*.log
+.DS_Store
+Thumbs.db

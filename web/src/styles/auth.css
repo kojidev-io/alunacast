@@ -1,0 +1,46 @@
+/* Login and first-time setup */
+.auth { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: 100dvh; }
+.auth-hero {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 48px; padding: 48px 64px; color: #f1f5f9;
+  border-right: 1px solid var(--border);
+  background:
+    radial-gradient(circle at 90% 10%, rgba(37, 99, 235, 0.45), transparent 45%),
+    radial-gradient(circle at 0% 100%, rgba(249, 115, 22, 0.18), transparent 40%),
+    var(--nova-dark);
+}
+.auth-brand { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; }
+.auth-pitch { display: grid; gap: 40px; max-width: 480px; }
+.auth-pitch h1 { margin: 0; font-size: 36px; line-height: 1.2; }
+.auth-pitch ul { display: grid; gap: 24px; margin: 0; padding: 0; list-style: none; }
+.auth-pitch li { display: flex; gap: 16px; }
+.auth-pitch li p { margin: 0; font-size: 14px; color: #94a3b8; }
+.auth-icon {
+  display: grid; place-items: center; width: 40px; height: 40px; flex: none; color: #60a5fa;
+  background: rgba(148, 163, 184, 0.12); border-radius: var(--radius-md);
+}
+.auth-hero small { color: #94a3b8; }
+.auth-main { display: grid; place-items: center; width: 100%; max-width: none; margin: 0; padding: 32px 24px; }
+.login { width: min(420px, 100%); display: grid; gap: 20px; padding: 32px; box-shadow: var(--shadow-xl); }
+.login h2 { font-size: 28px; line-height: 1.3; }
+.login p.muted { margin: 4px 0 0; }
+.password { display: grid; gap: 8px; }
+.field { position: relative; display: block; }
+.field > .lucide { position: absolute; left: 14px; top: 50%; translate: 0 -50%; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+.field input:not([type='checkbox']) { height: 48px; padding-left: 44px; }
+.password .field input { padding-right: 52px; }
+.field .reveal { position: absolute; right: 2px; top: 2px; width: 44px; padding: 0; color: var(--muted); }
+.login .submit { height: 48px; font-size: 16px; }
+
+@media (max-width: 899px) {
+  .auth { display: flex; flex-direction: column; }
+  .auth-hero { padding: 24px; gap: 16px; }
+  .auth-pitch h1 { font-size: 22px; line-height: 1.4; }
+  .auth-pitch ul, .auth-hero small { display: none; }
+  .auth-main { flex: 1; place-items: start center; }
+  .login { padding: 24px; }
+}
+.auth-main { position: relative; }
+.auth-main > .language { position: absolute; top: 16px; right: 16px; }
+@media (max-width: 899px) {
+  .auth-main { padding-top: 76px; }
+}

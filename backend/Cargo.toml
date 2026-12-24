@@ -1,0 +1,42 @@
+[package]
+name = "alunacast"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+argon2 = { version = "0.5", features = ["std"] }
+axum = "0.8"
+chacha20poly1305 = "0.10"
+fs4 = "0.13"
+futures-util = "0.3"
+hex = "0.4"
+mime_guess = "2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+rust-embed = "8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
+tokio = { version = "1", features = ["full"] }
+tokio-util = "0.7"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Tests live in test/, apart from the code.
+[[test]]
+name = "backend"
+path = "test/main.rs"
+
+[profile.release]
+strip = true
+lto = "thin"
+
+# Less debug info means much faster linking while developing.
+[profile.dev]
+debug = "line-tables-only"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tower = { version = "0.5.3", features = ["util"] }

@@ -1,0 +1,10 @@
+**/target
+backend/data
+data
+caddy
+web/node_modules
+web/dist
+.env
+.vscode
+backend/test
+web/test

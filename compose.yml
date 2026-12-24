@@ -1,0 +1,20 @@
+services:
+  app:
+    image: ${ALUNACAST_IMAGE:-alunacast:local}
+    build: .
+    init: true
+    restart: unless-stopped
+    # Time to close RTMP sessions properly.
+    stop_grace_period: 30s
+    volumes: ["./data:/data"]
+    logging: &logging
+      options: { max-size: "10m", max-file: "3" }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    # Without DOMAIN the panel is served over plain HTTP on port 80.
+    command: caddy reverse-proxy --from ${DOMAIN:-:80} --to app:8080
+    ports: ["80:80", "443:443"]
+    volumes: ["./caddy:/data"]
+    logging: *logging
