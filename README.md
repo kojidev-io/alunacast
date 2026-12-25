@@ -299,3 +299,7 @@ been verified yet, so test them before relying on Alunacast:
 - Telegram alerts with a real bot;
 - importing from the real Google Drive (the tests use a local stand-in);
 - streaming to Facebook.
+
+## License
+
+© 2026 kojidev-io. All rights reserved.
