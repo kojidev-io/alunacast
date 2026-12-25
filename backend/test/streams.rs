@@ -1,9 +1,13 @@
 use alunacast::{
-    App, now,
+    App, Inner,
+    infra::telegram::Telegram,
+    now,
     repositories::streams as repo,
     services::streams::{self, StreamInput},
+    workers::supervisor,
 };
 use serde_json::{Value, json};
+use std::{sync::Arc, time::Duration};
 
 use crate::common::{app, code, ready_video};
 
@@ -118,4 +122,62 @@ async fn schedule_becomes_live_and_then_ends() {
     assert_eq!(stored(&app).await["desired"], "live");
     repo::stop_ended(&app.db, start + 100).await.unwrap();
     assert_eq!(stored(&app).await["desired"], "stopped");
+}
+
+#[tokio::test]
+async fn logs_survive_a_restart_and_go_with_the_stream() {
+    let (app, dir) = app().await;
+    let video = ready_video(&app).await;
+    let id = streams::create(&app, input(video, json!({})))
+        .await
+        .unwrap();
+    let file = dir.path().join("logs").join(format!("{id}.log"));
+    std::fs::write(&file, "1 Connecting...\n2 Live\n").unwrap();
+
+    let restarted = Inner::open(dir.path()).await.unwrap();
+    assert_eq!(streams::logs(&restarted, id), ["1 Connecting...", "2 Live"]);
+    streams::delete(&restarted, id).await.unwrap();
+    assert!(!file.exists());
+}
+
+#[tokio::test]
+async fn a_stream_that_keeps_failing_sends_one_alert_without_the_key() {
+    let (sent, mut received) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let fake = axum::Router::new().fallback(move |body: String| async move {
+        sent.send(body).unwrap();
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(axum::serve(listener, fake).into_future());
+
+    let (mut app, _dir) = app().await;
+    Arc::get_mut(&mut app).unwrap().telegram = Some(Telegram {
+        base_url,
+        bot_token: "1:test".into(),
+        chat_id: "42".into(),
+    });
+    // The video file does not exist, so every attempt fails.
+    let video = ready_video(&app).await;
+    let id = streams::create(&app, input(video, json!({})))
+        .await
+        .unwrap();
+    streams::start(&app, id).await.unwrap();
+    let worker = tokio::spawn(supervisor::run(app.clone()));
+
+    let wait = Duration::from_secs(20);
+    let body = tokio::time::timeout(wait, received.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        body.contains("chat_id=42") && body.contains("radio"),
+        "{body}"
+    );
+    assert!(!body.contains("abcd-1234"), "{body}");
+    // The next failure, 8 seconds later, stays quiet.
+    let more = tokio::time::timeout(Duration::from_secs(10), received.recv()).await;
+    assert!(more.is_err());
+
+    app.shutdown.cancel();
+    worker.await.unwrap();
 }

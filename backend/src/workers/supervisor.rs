@@ -5,6 +5,9 @@
 
 use std::{
     collections::{HashMap, VecDeque},
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
     process::Stdio,
     sync::{Arc, Mutex, MutexGuard},
     time::Duration,
@@ -29,6 +32,8 @@ const STALL: Duration = Duration::from_secs(30);
 /// A run at least this long resets the retry delay.
 const HEALTHY: Duration = Duration::from_secs(60);
 const MAX_LOG: usize = 200;
+/// Consecutive failures before the admin is told, so a short blip stays quiet.
+const ALERT_AFTER: u32 = 3;
 
 #[derive(Clone, Serialize)]
 pub struct Runtime {
@@ -47,18 +52,54 @@ struct Task {
 }
 
 #[derive(Default)]
-struct State {
-    tasks: HashMap<i64, Task>,
-    logs: HashMap<i64, VecDeque<String>>,
+struct Log {
+    lines: VecDeque<String>,
+    /// Lines in the file, which is trimmed now and then, not on every write.
+    stored: usize,
 }
 
 #[derive(Default)]
+struct State {
+    tasks: HashMap<i64, Task>,
+    logs: HashMap<i64, Log>,
+}
+
 pub struct Supervisor {
     state: Mutex<State>,
     notify: Notify,
+    log_dir: PathBuf,
 }
 
 impl Supervisor {
+    /// Picks up the logs written before the last restart.
+    pub fn new(log_dir: PathBuf) -> Self {
+        let mut state = State::default();
+        for entry in fs::read_dir(&log_dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let id = path.file_stem().and_then(|s| s.to_str()?.parse().ok());
+            let (Some(id), Ok(bytes)) = (id, fs::read(&path)) else {
+                continue;
+            };
+            let mut log = Log::default();
+            for line in String::from_utf8_lossy(&bytes).lines() {
+                if log.lines.len() >= MAX_LOG {
+                    log.lines.pop_front();
+                }
+                log.lines.push_back(line.to_owned());
+                log.stored += 1;
+            }
+            state.logs.insert(id, log);
+        }
+        Self {
+            state: Mutex::new(state),
+            notify: Notify::new(),
+            log_dir,
+        }
+    }
+
+    fn log_path(&self, id: i64) -> PathBuf {
+        self.log_dir.join(format!("{id}.log"))
+    }
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -73,19 +114,27 @@ impl Supervisor {
     }
     pub fn logs(&self, id: i64) -> Vec<String> {
         let state = self.lock();
-        state.logs.get(&id).into_iter().flatten().cloned().collect()
+        let lines = state.logs.get(&id).map(|log| &log.lines);
+        lines.into_iter().flatten().cloned().collect()
     }
     pub fn forget(&self, id: i64) {
-        self.lock().logs.remove(&id);
+        let mut state = self.lock();
+        state.logs.remove(&id);
+        let _ = fs::remove_file(self.log_path(id));
     }
 
     fn log(&self, id: i64, line: &str) {
         let mut state = self.lock();
-        let lines = state.logs.entry(id).or_default();
-        if lines.len() >= MAX_LOG {
-            lines.pop_front();
+        let log = state.logs.entry(id).or_default();
+        if log.lines.len() >= MAX_LOG {
+            log.lines.pop_front();
         }
-        lines.push_back(format!("{} {line}", now()));
+        let line = format!("{} {line}", now());
+        log.lines.push_back(line.clone());
+        // A log that cannot be saved must never take the stream down.
+        if let Err(e) = save(&self.log_path(id), log, &line) {
+            tracing::warn!("cannot save the log of stream {id}: {e}");
+        }
     }
 
     fn update(&self, id: i64, change: impl FnOnce(&mut Runtime)) {
@@ -97,6 +146,39 @@ impl Supervisor {
             }
         }
     }
+}
+
+/// Appends one line, rewriting the file once it holds twice what is kept.
+fn save(path: &Path, log: &mut Log, line: &str) -> std::io::Result<()> {
+    if log.stored >= 2 * MAX_LOG {
+        let all: String = log.lines.iter().map(|l| format!("{l}\n")).collect();
+        fs::write(path, all)?;
+        log.stored = log.lines.len();
+    } else {
+        let mut file = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)?;
+        writeln!(file, "{line}")?;
+        log.stored += 1;
+    }
+    Ok(())
+}
+
+/// Tells the admin about a stream, without holding the stream up.
+async fn alert(app: &App, id: i64, message: &str) {
+    let Some(telegram) = app.telegram.clone() else {
+        return;
+    };
+    let title = streams::title(&app.db, id)
+        .await
+        .unwrap_or_else(|_| format!("#{id}"));
+    let text = format!("Alunacast: stream \"{title}\" {message}");
+    tokio::spawn(async move {
+        if let Err(e) = telegram.send(&text).await {
+            tracing::warn!("cannot send the Telegram alert: {e:#}");
+        }
+    });
 }
 
 pub async fn run(app: App) {
@@ -167,9 +249,11 @@ enum Outcome {
 async fn keep_alive(app: App, id: i64, cancel: CancellationToken) {
     let sup = &app.supervisor;
     let mut failures = 0;
+    // True from the "is down" alert until the stream is healthy again.
+    let mut alerted = false;
     loop {
         let started = Instant::now();
-        let error = match stream_once(&app, id, &cancel).await {
+        let error = match stream_once(&app, id, &cancel, &mut alerted).await {
             Ok(Outcome::Cancelled) => break,
             Ok(Outcome::Finished) => {
                 sup.log(id, "Video finished");
@@ -194,6 +278,11 @@ async fn keep_alive(app: App, id: i64, cancel: CancellationToken) {
             ),
         );
         tracing::warn!("stream {id} dropped: {error}");
+        if failures >= ALERT_AFTER && !alerted {
+            alerted = true;
+            let message = format!("is down and still retrying. Last error: {error}");
+            alert(&app, id, &message).await;
+        }
         sup.update(id, |r| {
             if r.state != "stopping" {
                 r.state = "retrying";
@@ -216,7 +305,13 @@ pub fn retry_delay(failures: u32) -> Duration {
     Duration::from_secs((2u64 << failures.min(5)).min(60))
 }
 
-async fn stream_once(app: &App, id: i64, cancel: &CancellationToken) -> Result<Outcome> {
+async fn stream_once(
+    app: &App,
+    id: i64,
+    cancel: &CancellationToken,
+    alerted: &mut bool,
+) -> Result<Outcome> {
+    let started = Instant::now();
     let sup = &app.supervisor;
     let config = streams::launch_config(&app.db, id).await?;
     let key = app.cipher.decrypt(&config.stream_key_enc)?;
@@ -236,7 +331,7 @@ async fn stream_once(app: &App, id: i64, cancel: &CancellationToken) -> Result<O
         .kill_on_drop(true)
         .spawn()
         .context("cannot run ffmpeg")?;
-    sup.log(id, "Menghubungkan...");
+    sup.log(id, "Connecting...");
     sup.update(id, |r| {
         if r.state != "stopping" {
             r.state = "connecting";
@@ -280,6 +375,10 @@ async fn stream_once(app: &App, id: i64, cancel: &CancellationToken) -> Result<O
                     }
                     position = us;
                     deadline = Instant::now() + STALL;
+                    if *alerted && started.elapsed() >= HEALTHY {
+                        *alerted = false;
+                        alert(app, id, "is live again").await;
+                    }
                 }
             }
         }

@@ -3,39 +3,52 @@
 A self-hosted panel that streams your videos to YouTube, Facebook, or any other RTMP server, 24/7.
 You run it on your own VPS, so your videos and stream keys stay with you.
 
-**Contents:** [Features](#features) · [Install](#install-on-a-vps) · [Using it](#using-it) ·
-[Configuration](#configuration) · [Passwords](#passwords) · [Backups and updates](#backups-and-updates) ·
-[Development](#development) · [Architecture](#architecture) · [Status](#status)
+**Contents:** [Features](#features) · [Install](#install-on-a-vps) · [First stream](#your-first-stream) ·
+[Alerts](#alerts) · [Passwords](#passwords) · [Backups and updates](#backups-and-updates) ·
+[Troubleshooting](#troubleshooting) · [Configuration](#configuration) · [Development](#development) ·
+[Architecture](#architecture) · [Status](#status)
 
 ## Features
 
-- Resumable video upload. An interrupted upload continues where it stopped.
-- Import from a Google Drive link: the server downloads the file itself.
+- Upload videos in the browser, or import them from a Google Drive link. A short connection drop does not
+  restart an upload.
 - Each video is prepared once after upload, so streaming itself uses very little CPU.
-- Choose quality (1080p, 720p, 480p) and orientation at upload; every video gets a preview picture.
+- Choose quality (1080p, 720p, 480p) and orientation; every video gets a preview picture.
 - Looping streams that reconnect by themselves and resume after a server restart.
-- Scheduled start and stop, and a live log per stream.
+- Scheduled start and stop, and a log per stream that is kept across restarts.
+- Optional Telegram alert when a stream stays down.
 - Dashboard with CPU, memory, and disk usage.
 - English and Indonesian interface, light and dark mode, works on phones.
 - One admin account, stream keys encrypted on disk.
 
 ## Install on a VPS
 
-You need Docker with Docker Compose. Copy this folder to the server, then run:
+You need:
+
+- a Linux VPS with Docker, Docker Compose, nginx, and certbot;
+- a domain (or subdomain) pointing to the VPS;
+- ports 80 and 443 open. Port 8080 stays closed to the internet.
+
+### 1. Start the app
+
+Get the code onto the server (for example with `git clone`), then run this in its folder:
 
 ```sh
 docker compose up -d --build
 docker compose logs app | grep "SETUP TOKEN"
 ```
 
-The app listens on `127.0.0.1:8080` of the VPS only. Set up nginx as below, then open your domain and
-create the admin account with that token.
+The first build takes a while. The app listens on `127.0.0.1:8080`, so only the VPS itself can reach it.
+Keep the setup token for step 3.
 
-### nginx and HTTPS
+### 2. Set up nginx and HTTPS
 
-Point a domain at the VPS and add this site to nginx:
+Add this site to nginx, with your own domain:
 
 ```nginx
+# Slows down password guessing.
+limit_req_zone $binary_remote_addr zone=alunacast_login:1m rate=10r/m;
+
 server {
     listen 80;
     server_name stream.example.com;
@@ -43,10 +56,17 @@ server {
     # Uploads arrive in chunks of up to 16 MB; the nginx default is 1 MB.
     client_max_body_size 17m;
 
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    location = /api/auth/login {
+        limit_req zone=alunacast_login burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8080;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 ```
@@ -54,35 +74,63 @@ server {
 Reload nginx, then get a certificate, for example with `sudo certbot --nginx -d stream.example.com`.
 Without HTTPS, your password and stream keys travel over plain HTTP.
 
+### 3. Create the admin account
+
+Open `https://your-domain`, enter the setup token, and choose a username and a password of at least 10
+characters. The token changes every time the app restarts, so use the latest one in the log.
+
 ### Small servers
 
 Compiling Rust is slow and memory hungry on a small VPS. You can build the image once on a bigger machine,
 push it to a registry, and set `ALUNACAST_IMAGE` in `.env` on each server. Then run
 `docker compose pull && docker compose up -d --no-build`.
 
-## Using it
+## Your first stream
 
-1. **Videos:** pick a quality and orientation, upload a file, and wait until it shows **Ready**. A different
-   shape is fitted with black bars. To change these settings for a video, upload it again.
-2. **Streams:** create a stream, choose the video and the platform, and paste your stream key.
-3. Press **Start**, or set a start and end time.
+### 1. Add a video
 
-To import from Google Drive instead, share the file as **Anyone with the link** and paste the link on the
-Videos page. A download that is cut off by a restart has to be started again.
+On the **Videos** page, pick a quality and orientation, then upload a file or import one from Google Drive.
+Wait until it shows **Ready**.
 
-The stream key comes from your platform's live streaming settings (YouTube Studio, Facebook Live Producer).
-A video cannot be deleted while a stream uses it, and a running stream must be stopped before you edit it.
+- Keep the page open while uploading.
+- You need free disk space of at least twice the file size, plus 1 GB.
+- A video with a different shape than the chosen orientation is fitted with black bars.
+- To change quality or orientation, upload the video again.
+- For Google Drive, share the file as **Anyone with the link** first.
 
-## Configuration
+### 2. Get your stream key
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `ALUNACAST_IMAGE` | `alunacast:local` | Image to run (in `.env`) |
-| `DATA_DIR` | `data` (`/data` in Docker) | Database, videos, and secret key |
-| `BIND` | `127.0.0.1:8080` (`0.0.0.0:8080` in Docker) | Address the server listens on |
-| `FFMPEG`, `FFPROBE` | `ffmpeg`, `ffprobe` | Paths, if they are not on `PATH` |
-| `DRIVE_URL` | Google's download address | Only changed by the end-to-end test |
-| `RUST_LOG` | `info` | Log level |
+**YouTube:** open [YouTube Studio](https://studio.youtube.com) on a computer, click **Create**, then
+**Go live**, and open the **Stream** tab. Copy the **Stream key**. A channel that has never streamed must
+enable live streaming first, which can take up to 24 hours.
+
+**Facebook:** copy the stream key from Facebook Live Producer.
+
+Treat the stream key like a password: anyone who has it can broadcast to your channel.
+
+### 3. Create and start the stream
+
+On the **Streams** page, create a stream, choose the video and the platform, and paste the stream key.
+Keep **Loop the video forever** on for a non-stop broadcast. Press **Start**, or set start and end times.
+
+To edit a stream, stop it first. A video cannot be deleted while a stream uses it.
+
+## Alerts
+
+Alunacast can message you on Telegram when a stream fails three times in a row, and again once it has been
+back for a minute. A short drop that recovers sends nothing.
+
+1. In Telegram, message **@BotFather**, send `/newbot`, and copy the bot token.
+2. Open your new bot (not BotFather), press **Start**, and send it a message. Then open
+   `https://api.telegram.org/bot<token>/getUpdates` and copy the number in `"chat":{"id":...}`.
+3. Put both in `.env` next to `compose.yml`, then run `docker compose up -d`:
+
+```sh
+TELEGRAM_BOT_TOKEN=your-bot-token
+TELEGRAM_CHAT_ID=your-chat-id
+```
+
+Anyone with the bot token can control the bot, so do not share it.
 
 ## Passwords
 
@@ -99,18 +147,46 @@ cargo run -- reset-password
 
 ## Backups and updates
 
-Everything lives in `./data`. To back it up, stop the app and copy the whole folder:
+Everything lives in `./data`: the database, videos, logs, and `secret.key`. To back it up:
 
 ```sh
 docker compose stop app
-tar czf alunacast-backup.tar.gz data
+sudo tar czf alunacast-backup.tar.gz data
 docker compose start app
 ```
 
 Keep `secret.key` with the database. Without it, saved stream keys cannot be decrypted.
 
-To update, get the new code and run `docker compose up -d --build`. Running streams stop for a moment and
-then reconnect, and a looping video starts again from the beginning.
+To update, back up, get the new code, and run `docker compose up -d --build`. Running streams stop for a
+moment and then reconnect, and the video starts again from the beginning.
+
+## Troubleshooting
+
+Start with the **Log** button on the stream, and `docker compose logs app` on the server.
+
+| Problem | What to check |
+|---|---|
+| The domain shows "502 Bad Gateway" | Is the app running? `docker compose ps` |
+| Upload fails with status 413 | `client_max_body_size 17m;` is missing from the nginx site |
+| Signing in shows status 429 | Too many attempts. Wait a minute |
+| "Wrong setup token" | Use the latest token in the log |
+| The stream keeps reconnecting | Check the stream key and RTMP URL, then read the stream log |
+| The stream is live here but not on YouTube | Check that the key matches the one in YouTube Studio |
+| A video shows **Failed** | Try another file, and read `docker compose logs app` |
+| Telegram `getUpdates` returns an empty `result` | Send a message to your bot first, then reload |
+| No Telegram alert | Both variables must be in `.env`; then run `docker compose up -d` |
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ALUNACAST_IMAGE` | `alunacast:local` | Image to run (in `.env`) |
+| `DATA_DIR` | `data` (`/data` in Docker) | Database, videos, and secret key |
+| `BIND` | `127.0.0.1:8080` (`0.0.0.0:8080` in Docker) | Address the server listens on |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Stream alerts, see [Alerts](#alerts) (in `.env`) |
+| `FFMPEG`, `FFPROBE` | `ffmpeg`, `ffprobe` | Paths, if they are not on `PATH` |
+| `DRIVE_URL` | Google's download address | Only changed by the end-to-end test |
+| `RUST_LOG` | `info` | Log level |
 
 ## Development
 
@@ -194,7 +270,7 @@ backend/
   src/repositories/   all SQL
   src/models/         rows shared between layers
   src/workers/        stream supervisor, video processor, load sampler
-  src/infra/          database and encryption
+  src/infra/          database, encryption, Telegram
   test/               backend tests
 web/
   src/api/            HTTP client, types, upload
@@ -213,10 +289,12 @@ first: a translation missing from `id.ts` fails the build. FFmpeg output and str
 
 ## Status
 
-Early version. The automated tests stream to a local RTMP receiver. These have **not** been verified yet,
-so test them before relying on Alunacast:
+Early version. Streaming to YouTube with a real stream key has been tried once by hand. These have **not**
+been verified yet, so test them before relying on Alunacast:
 
-- the Docker image and Compose setup;
+- running for several days without a break;
+- the Docker image and Compose setup, including running as an unprivileged user;
+- the full-length keyframe check with real videos;
+- Telegram alerts with a real bot;
 - importing from the real Google Drive (the tests use a local stand-in);
-- streaming to YouTube or Facebook with a real stream key;
-- running for several days without a break.
+- streaming to Facebook.

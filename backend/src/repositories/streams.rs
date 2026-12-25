@@ -32,6 +32,13 @@ pub async fn list(db: &SqlitePool) -> Result<Vec<Stream>> {
     .await
 }
 
+pub async fn title(db: &SqlitePool, id: i64) -> Result<String> {
+    sqlx::query_scalar("SELECT title FROM streams WHERE id = ?")
+        .bind(id)
+        .fetch_one(db)
+        .await
+}
+
 pub async fn count_by_video(db: &SqlitePool, video_id: i64) -> Result<i64> {
     sqlx::query_scalar("SELECT COUNT(*) FROM streams WHERE video_id = ?")
         .bind(video_id)

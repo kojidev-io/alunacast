@@ -1,6 +1,6 @@
 use alunacast::models::{Orientation, Profile, Quality};
 use alunacast::workers::{
-    media::{failure_code, fits, gaps_ok, video_filter},
+    media::{failure_code, fits, gaps_ok, keyframe_marks, video_filter},
     metrics::{History, Sample},
     supervisor::{redact, retry_delay},
 };
@@ -25,6 +25,15 @@ fn keyframes_must_be_close_enough() {
     assert!(gaps_ok(&[0.0, 2.0, 4.0, 5.0]));
     assert!(!gaps_ok(&[0.0, 30.0]));
     assert!(!gaps_ok(&[0.0]));
+}
+
+#[test]
+fn a_late_keyframe_gap_is_found() {
+    let early = "0.000000,K__\n2.000000,K__\n4.000000,K__\n";
+    assert!(gaps_ok(&keyframe_marks(early)));
+    let late = format!("{early}N/A,___\n600.000000,___\n");
+    assert_eq!(keyframe_marks(&late), [0.0, 2.0, 4.0, 600.0]);
+    assert!(!gaps_ok(&keyframe_marks(&late)));
 }
 
 #[test]

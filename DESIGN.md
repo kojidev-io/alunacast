@@ -1,10 +1,10 @@
-# NovaSpark Design System
+# Alunacast Design System
 
 ## Brand Identity
 
-**Brand Name:** NovaSpark  
-**Tagline:** _Ignite Your Ideas_  
-**Industry:** SaaS / Productivity
+**Brand Name:** Alunacast  
+**Tagline:** _Your videos, live 24/7_  
+**Industry:** Self-hosted video streaming
 
 ---
 

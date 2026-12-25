@@ -13,7 +13,7 @@ use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    infra::{crypto, db},
+    infra::{crypto, db, telegram::Telegram},
     workers::{metrics, supervisor},
 };
 
@@ -28,6 +28,8 @@ pub struct Inner {
     pub upload_lock: Mutex<()>,
     pub media_wake: Notify,
     pub supervisor: supervisor::Supervisor,
+    /// Where stream alerts go, if set up.
+    pub telegram: Option<Telegram>,
     pub metrics: metrics::History,
     pub shutdown: CancellationToken,
 }
@@ -50,7 +52,7 @@ pub fn env_or(name: &str, default: &str) -> String {
 impl Inner {
     /// Creates the data folders, opens the database and loads the secret key.
     pub async fn open(data_dir: &Path) -> Result<App> {
-        for sub in ["uploads", "videos"] {
+        for sub in ["uploads", "videos", "logs"] {
             let dir = data_dir.join(sub);
             std::fs::create_dir_all(&dir)
                 .with_context(|| format!("cannot create {}", dir.display()))?;
@@ -64,7 +66,8 @@ impl Inner {
             login_lock: Mutex::default(),
             upload_lock: Mutex::default(),
             media_wake: Notify::new(),
-            supervisor: supervisor::Supervisor::default(),
+            supervisor: supervisor::Supervisor::new(data_dir.join("logs")),
+            telegram: Telegram::from_env(),
             metrics: metrics::History::default(),
             shutdown: CancellationToken::new(),
         }))

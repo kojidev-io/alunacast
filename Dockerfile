@@ -19,6 +19,9 @@ RUN touch src/main.rs && cargo build --release --locked
 FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/backend/target/release/alunacast /usr/local/bin/alunacast
+RUN useradd --system --uid 10001 --no-create-home alunacast
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/
 ENV DATA_DIR=/data BIND=0.0.0.0:8080
 VOLUME /data
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["alunacast"]

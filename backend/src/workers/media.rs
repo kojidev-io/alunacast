@@ -335,30 +335,43 @@ async fn probe(file: &Path, profile: Profile) -> Result<Info> {
     })
 }
 
-/// Checks keyframe spacing in the first two minutes.
+/// Checks keyframe spacing over the whole video.
 async fn keyframes_ok(file: &Path) -> Result<bool> {
-    let json = ffprobe(
-        &[
-            "-select_streams",
-            "v:0",
-            "-read_intervals",
-            "%+120",
-            "-show_entries",
-            "packet=pts_time,flags",
-        ],
-        file,
-    )
-    .await?;
-    let packets = json["packets"].as_array().context("no packets")?;
-    let time = |p: &Value| p["pts_time"].as_str().and_then(|t| t.parse::<f64>().ok());
-    let mut marks: Vec<f64> = packets
-        .iter()
-        .filter(|p| p["flags"].as_str().is_some_and(|f| f.contains('K')))
-        .filter_map(time)
-        .collect();
+    // CSV, not JSON: hours of video hold hundreds of thousands of packets.
+    let out = Command::new(env_or("FFPROBE", "ffprobe"))
+        .args(["-v", "error", "-select_streams", "v:0"])
+        .args(["-show_entries", "packet=pts_time,flags", "-of", "csv=p=0"])
+        .arg(file)
+        .stdin(Stdio::null())
+        .kill_on_drop(true)
+        .output()
+        .await
+        .context("cannot run ffprobe")?;
+    if !out.status.success() {
+        bail!("{}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    Ok(gaps_ok(&keyframe_marks(&String::from_utf8_lossy(
+        &out.stdout,
+    ))))
+}
+
+/// Keyframe times from `pts_time,flags` lines, followed by the end of the video.
+pub fn keyframe_marks(csv: &str) -> Vec<f64> {
+    let mut marks = Vec::new();
+    let mut end: Option<f64> = None;
+    for line in csv.lines() {
+        let mut fields = line.split(',');
+        let Some(time) = fields.next().and_then(|t| t.parse::<f64>().ok()) else {
+            continue;
+        };
+        end = Some(end.map_or(time, |e| e.max(time)));
+        if fields.next().is_some_and(|flags| flags.contains('K')) {
+            marks.push(time);
+        }
+    }
     // The tail after the last keyframe counts as a gap as well.
-    marks.extend(packets.iter().filter_map(time).reduce(f64::max));
-    Ok(gaps_ok(&marks))
+    marks.extend(end);
+    marks
 }
 
 pub fn gaps_ok(marks: &[f64]) -> bool {

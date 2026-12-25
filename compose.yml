@@ -7,6 +7,10 @@ services:
     # Time to close RTMP sessions properly.
     stop_grace_period: 30s
     volumes: ["./data:/data"]
+    # Optional stream alerts. Set both in .env.
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     # Local only: the web server on the host (nginx) handles public traffic and HTTPS.
     ports: ["127.0.0.1:8080:8080"]
     logging:
