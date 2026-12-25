@@ -1,7 +1,7 @@
 import { CloudDownload, Film, Upload } from 'lucide-react'
 import { useI18n } from '../i18n'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { api, uploadVideo, type Orientation, type Profile, type Quality, type Video } from '../api'
+import { api, unfinished, uploadVideo, type Orientation, type Profile, type Quality, type Video } from '../api'
 import { VideoCard } from '../components/VideoCard'
 
 const QUALITIES: Quality[] = ['1080p', '720p', '480p']
@@ -28,7 +28,8 @@ export function VideosPage({ videos, refresh }: { videos: Video[]; refresh: () =
     for (const file of files) {
       setUpload({ name: file.name, ratio: 0 })
       try {
-        await uploadVideo(file, (ratio) => setUpload({ name: file.name, ratio }), profile)
+        const resume = unfinished(videos, file)?.id
+        await uploadVideo(file, (ratio) => setUpload({ name: file.name, ratio }), profile, resume)
       } catch (err) {
         setError(`${file.name}: ${(err as Error).message}`)
       }

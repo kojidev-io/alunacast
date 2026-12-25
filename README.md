@@ -10,8 +10,8 @@ You run it on your own VPS, so your videos and stream keys stay with you.
 
 ## Features
 
-- Upload videos in the browser, or import them from a Google Drive link. A short connection drop does not
-  restart an upload.
+- Upload videos in the browser, or import them from a Google Drive link. An interrupted upload continues
+  where it stopped.
 - Each video is prepared once after upload, so streaming itself uses very little CPU.
 - Choose quality (1080p, 720p, 480p) and orientation; every video gets a preview picture.
 - Looping streams that reconnect by themselves and resume after a server restart.
@@ -92,7 +92,8 @@ push it to a registry, and set `ALUNACAST_IMAGE` in `.env` on each server. Then 
 On the **Videos** page, pick a quality and orientation, then upload a file or import one from Google Drive.
 Wait until it shows **Ready**.
 
-- Keep the page open while uploading.
+- Keep the page open while uploading. If it was reloaded or closed, choose the same file again and the
+  upload continues where it stopped. Google Drive imports run on the server, so you can close the page.
 - You need free disk space of at least twice the file size, plus 1 GB.
 - A video with a different shape than the chosen orientation is fitted with black bars.
 - To change quality or orientation, upload the video again.

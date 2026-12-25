@@ -142,6 +142,7 @@ export const en = {
     optionsHint: 'Applied to the next upload. Lower quality needs less upload bandwidth while streaming.',
     uploading: (name: string, percent: number) => `Uploading ${name} · ${percent}%`,
     empty: 'No videos yet.',
+    resumeHint: 'To continue, choose the same file again with “Upload video”.',
     driveLink: 'Google Drive link',
     import: 'Import',
     driveHint: 'Share the file as “Anyone with the link”. It uses the quality and orientation above.',

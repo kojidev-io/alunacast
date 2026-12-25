@@ -11,6 +11,8 @@ const COVER = { uploading: Upload, downloading: CloudDownload, queued: Loader, p
 export function VideoCard({ video: v, uploading, onRemove }: Props) {
   const { t } = useI18n()
   const Icon = COVER[v.status]
+  // Bytes are still on their way in, from this browser or from Drive.
+  const partial = v.status === 'downloading' || v.status === 'uploading'
   // Falls back to the icon if there is no picture.
   const [broken, setBroken] = useState(false)
   return (
@@ -29,16 +31,17 @@ export function VideoCard({ video: v, uploading, onRemove }: Props) {
         <ul className="meta">
           <li>
             <HardDrive />{' '}
-            {v.status === 'downloading' && v.upload_size
+            {partial && v.upload_size
               ? `${gigabytes(v.size ?? 0)} / ${gigabytes(v.upload_size)}`
               : gigabytes(v.size ?? v.upload_size)}
           </li>
           {v.width && <li><Monitor /> {v.width}×{v.height}</li>}
         </ul>
-        {v.status === 'downloading' && (
+        {partial && (
           // No value while Drive has not said how big the file is.
           <progress value={v.upload_size ? (v.size ?? 0) / v.upload_size : undefined} />
         )}
+        {v.status === 'uploading' && !uploading && <p className="muted">{t.videos.resumeHint}</p>}
         {v.error && (
           <p className="error">
             {/* Unknown text comes from before errors were codes. */}

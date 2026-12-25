@@ -17,8 +17,9 @@ pub const DISK_RESERVE: u64 = 1024 * 1024 * 1024;
 
 pub async fn list(app: &App) -> ServiceResult<Vec<Video>> {
     let mut all = videos::list(&app.db).await?;
-    // While downloading, `size` reports how much has arrived.
-    for video in all.iter_mut().filter(|v| v.status == "downloading") {
+    // Until the file is complete, `size` reports how much has arrived.
+    let partial = |status: &str| status == "downloading" || status == "uploading";
+    for video in all.iter_mut().filter(|v| partial(&v.status)) {
         let arrived = tokio::fs::metadata(app.upload_path(video.id)).await;
         video.size = arrived.ok().map(|m| m.len() as i64);
     }

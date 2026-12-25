@@ -143,6 +143,7 @@ export const id: Dictionary = {
     optionsHint: 'Berlaku untuk unggahan berikutnya. Kualitas lebih rendah lebih hemat bandwidth upload saat live.',
     uploading: (name, percent) => `Mengunggah ${name} · ${percent}%`,
     empty: 'Belum ada video.',
+    resumeHint: 'Untuk melanjutkan, pilih lagi file yang sama lewat “Unggah video”.',
     driveLink: 'Link Google Drive',
     import: 'Impor',
     driveHint: 'Bagikan file sebagai “Siapa saja yang memiliki link”. Memakai kualitas dan orientasi di atas.',

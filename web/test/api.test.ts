@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../src/api/client'
-import { uploadVideo } from '../src/api/upload'
+import type { Video } from '../src/api/types'
+import { unfinished, uploadVideo } from '../src/api/upload'
 
 const reply = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : typeof body === 'string' ? body : JSON.stringify(body), { status })
@@ -57,6 +58,17 @@ describe('uploadVideo', () => {
     await done
     expect(fetch.mock.calls.at(-1)![0]).toBe('/api/videos/7/content?offset=4')
     expect(progress).toHaveBeenLastCalledWith(1)
+  })
+
+  it('resumes an unfinished upload of the same file', async () => {
+    const video = { id: 7, title: 'clip', status: 'uploading', upload_size: 6 } as Video
+    expect(unfinished([video], file)).toBe(video)
+    expect(unfinished([{ ...video, upload_size: 9 }], file)).toBeUndefined()
+    expect(unfinished([{ ...video, status: 'ready' }], file)).toBeUndefined()
+
+    const fetch = server(reply(200, { offset: 4 }), reply(200, { offset: 6 }))
+    await uploadVideo(file, () => {}, undefined, video.id)
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual(['/api/videos/7/content', '/api/videos/7/content?offset=4'])
   })
 
   it('gives up at once when the server rejects the file', async () => {
