@@ -15,6 +15,8 @@ impl IntoResponse for ServiceError {
             Self::Invalid(m) => (StatusCode::BAD_REQUEST, m),
             Self::Unauthorized(m) => (StatusCode::UNAUTHORIZED, m),
             Self::Conflict(m) => (StatusCode::CONFLICT, m),
+            Self::Forbidden(m) => (StatusCode::FORBIDDEN, m),
+            Self::TooMany(m) => (StatusCode::TOO_MANY_REQUESTS, m),
             Self::NotFound => (StatusCode::NOT_FOUND, "not_found".into()),
             Self::OutOfSpace(m) => (StatusCode::INSUFFICIENT_STORAGE, m),
             Self::Internal(e) => {

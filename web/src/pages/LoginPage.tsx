@@ -1,7 +1,8 @@
 import { CalendarClock, Eye, EyeOff, KeyRound, Lock, RefreshCw, Repeat, User, Zap } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Alert, Button, Card, Input } from '@kojidev-io/nirma-ui'
 import { LanguageSelect } from '../components/LanguageSelect'
 import { useI18n } from '../i18n'
-import { useState, type FormEvent } from 'react'
 import { api } from '../api'
 
 const FEATURES = [
@@ -56,64 +57,63 @@ export function LoginPage({ setup, onDone }: { setup: boolean; onDone: () => voi
 
       <main className="auth-main">
         <LanguageSelect />
-        <form className="card login" onSubmit={submit}>
-          <div>
-            <h2>{setup ? t.login.setupTitle : t.login.title}</h2>
-            <p className="muted">
-              {setup ? t.login.setupIntro : t.login.intro}
-            </p>
-          </div>
-          {setup && (
-            <label>
-              {t.login.setupToken}
-              <span className="field">
-                <KeyRound />
-                <input name="setup_token" required autoComplete="off" />
-              </span>
-              <small className="muted">{t.login.setupTokenHint}</small>
-            </label>
-          )}
-          <label>
-            {t.login.username}
-            <span className="field">
-              <User />
-              <input name="username" required autoComplete="username" autoFocus={!setup} />
-            </span>
-          </label>
-          <div className="password">
-            <label htmlFor="password">{t.login.password}</label>
-            <span className="field">
-              <Lock />
-              <input
-                id="password"
-                name="password"
-                type={reveal ? 'text' : 'password'}
+        <Card className="login">
+          <form onSubmit={submit}>
+            <div>
+              <h2>{setup ? t.login.setupTitle : t.login.title}</h2>
+              <p className="muted">{setup ? t.login.setupIntro : t.login.intro}</p>
+            </div>
+            {setup && (
+              <Input
+                label={t.login.setupToken}
+                name="setup_token"
                 required
-                minLength={setup ? 10 : undefined}
-                autoComplete={setup ? 'new-password' : 'current-password'}
+                autoComplete="off"
+                leftIcon={<KeyRound />}
+                helperText={t.login.setupTokenHint}
               />
-              <button
-                type="button"
-                className="ghost reveal"
-                aria-label={t.login.showPassword}
-                aria-pressed={reveal}
-                onClick={() => setReveal(!reveal)}
-              >
-                {reveal ? <EyeOff /> : <Eye />}
-              </button>
-            </span>
-            {setup && <small className="muted">{t.login.passwordHint}</small>}
-          </div>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button className="submit" disabled={busy}>
-            {busy ? t.login.busy : setup ? t.login.create : t.login.signIn}
-          </button>
-          {!setup && (
-            <small className="muted forgot">
-              {t.password.forgot} <code>alunacast reset-password</code>
-            </small>
-          )}
-        </form>
+            )}
+            <Input
+              label={t.login.username}
+              name="username"
+              required
+              autoComplete="username"
+              autoFocus={!setup}
+              leftIcon={<User />}
+            />
+            <Input
+              label={t.login.password}
+              name="password"
+              type={reveal ? 'text' : 'password'}
+              required
+              minLength={setup ? 10 : undefined}
+              autoComplete={setup ? 'new-password' : 'current-password'}
+              leftIcon={<Lock />}
+              rightIcon={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t.login.showPassword}
+                  aria-pressed={reveal}
+                  onClick={() => setReveal(!reveal)}
+                >
+                  {reveal ? <EyeOff /> : <Eye />}
+                </Button>
+              }
+              helperText={setup ? t.login.passwordHint : undefined}
+            />
+            {error && <Alert variant="danger">{error}</Alert>}
+            <Button type="submit" size="lg" fullWidth isLoading={busy}>
+              {setup ? t.login.create : t.login.signIn}
+            </Button>
+            {!setup && (
+              <small className="muted forgot">
+                {t.password.forgot} <code>alunacast reset-password</code>
+              </small>
+            )}
+          </form>
+        </Card>
       </main>
     </div>
   )

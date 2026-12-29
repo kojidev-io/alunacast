@@ -5,7 +5,10 @@ use std::{path::Path, process::Stdio, time::Duration};
 
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
-use tokio::process::Command;
+use tokio::{
+    io::{AsyncBufReadExt, AsyncReadExt, BufReader},
+    process::Command,
+};
 
 use crate::{
     App, env_or,
@@ -114,7 +117,13 @@ async fn process_next(app: &App) -> Result<bool> {
     let input = app.upload_path(id);
     let output = app.video_path(id);
     let profile = videos::profile(&app.db, id).await?;
-    match normalise(&input, &output, profile).await {
+    let report = |ratio| {
+        *app.converting.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, ratio));
+    };
+    report(0.0);
+    // The upload is only worth keeping if another try could succeed.
+    let mut keep_input = false;
+    match normalise(&input, &output, profile, report).await {
         Ok(info) => {
             let size = tokio::fs::metadata(&output).await?.len() as i64;
             // Before the status changes, so a ready video always has its picture.
@@ -126,10 +135,15 @@ async fn process_next(app: &App) -> Result<bool> {
             tracing::warn!("video {id} failed: {e:#}");
             let _ = tokio::fs::remove_file(&output).await;
             // The details can hold server paths, so only the log gets them.
-            videos::mark_failed(&app.db, id, failure_code(&e)).await?;
+            let code = failure_code(&e);
+            keep_input = code != "not_a_video";
+            videos::mark_failed(&app.db, id, code).await?;
         }
     }
-    let _ = tokio::fs::remove_file(&input).await;
+    *app.converting.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    if !keep_input {
+        let _ = tokio::fs::remove_file(&input).await;
+    }
     Ok(true)
 }
 
@@ -208,7 +222,12 @@ struct Info {
     has_audio: bool,
 }
 
-async fn normalise(input: &Path, output: &Path, profile: Profile) -> Result<Info> {
+async fn normalise(
+    input: &Path,
+    output: &Path,
+    profile: Profile,
+    report: impl Fn(f32),
+) -> Result<Info> {
     // A missing ffprobe must not be reported as a bad file.
     let src = match probe(input, profile).await {
         Ok(info) => info,
@@ -218,7 +237,9 @@ async fn normalise(input: &Path, output: &Path, profile: Profile) -> Result<Info
     let copy_video = src.copy_video && keyframes_ok(input).await.unwrap_or(false);
 
     let mut cmd = low_priority(&env_or("FFMPEG", "ffmpeg"));
-    cmd.args(["-nostdin", "-v", "error", "-y", "-i"]).arg(input);
+    cmd.args(["-nostdin", "-v", "error", "-nostats", "-progress", "pipe:1"])
+        .args(["-y", "-i"])
+        .arg(input);
     if !src.has_audio {
         // Platforms expect an audio track, so add silence.
         cmd.args([
@@ -264,9 +285,28 @@ async fn normalise(input: &Path, output: &Path, profile: Profile) -> Result<Info
     cmd.args(["-movflags", "+faststart", "-f", "mp4"])
         .arg(output);
 
-    let out = cmd.output().await.context("cannot run ffmpeg")?;
-    if !out.status.success() {
-        let stderr = String::from_utf8_lossy(&out.stderr);
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context("cannot run ffmpeg")?;
+    let mut errors = child.stderr.take().context("stderr")?;
+    let mut progress = BufReader::new(child.stdout.take().context("stdout")?).lines();
+    // Both pipes are drained together, or a full one would stall FFmpeg.
+    let watch = async {
+        while let Ok(Some(line)) = progress.next_line().await {
+            let done = line.strip_prefix("out_time_us=");
+            if let Some(us) = done.and_then(|v| v.parse::<i64>().ok()) {
+                let ratio = us as f64 / 1e6 / src.duration.max(0.001);
+                report(ratio.clamp(0.0, 1.0) as f32);
+            }
+        }
+    };
+    let mut stderr = Vec::new();
+    let (_, read) = tokio::join!(watch, errors.read_to_end(&mut stderr));
+    read?;
+    if !child.wait().await?.success() {
+        let stderr = String::from_utf8_lossy(&stderr);
         let last = stderr.lines().last().unwrap_or("no message");
         bail!("Conversion failed: {last}");
     }

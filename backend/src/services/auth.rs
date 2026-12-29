@@ -7,6 +7,7 @@ use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
     password_hash::{SaltString, rand_core::OsRng},
 };
+use tokio::sync::OnceCell;
 
 use crate::{
     App,
@@ -52,14 +53,35 @@ pub async fn setup(
 }
 
 /// Checks the password and returns a session token.
-pub async fn login(app: &App, username: &str, password: String) -> ServiceResult<String> {
+/// `address` is the client's, when the proxy tells us.
+pub async fn login(
+    app: &App,
+    username: &str,
+    password: String,
+    address: Option<&str>,
+) -> ServiceResult<String> {
+    // Checked before queueing, so a blocked address cannot hold others up.
+    if address.is_some_and(|a| app.login_failures.blocked(a)) {
+        return Err(ServiceError::too_many("too_many_attempts"));
+    }
     // Serialising attempts plus a delay on failure caps guessing at about
     // one per second, and stops parallel argon2 runs from eating RAM.
     let _one_at_a_time = app.login_lock.lock().await;
-    if let Some((id, hash)) = users::find_credentials(&app.db, username.trim()).await?
-        && verify_password(password, hash).await?
-    {
+    let found = users::find_credentials(&app.db, username.trim()).await?;
+    // An unknown name costs the same as a wrong password, so timing tells nothing.
+    let (id, hash) = match found {
+        Some((id, hash)) => (Some(id), hash),
+        None => (None, unused_hash().await?),
+    };
+    let matches = verify_password(password, hash).await?;
+    if let (Some(id), true) = (id, matches) {
+        if let Some(address) = address {
+            app.login_failures.succeeded(address);
+        }
         return start_session(app, id).await;
+    }
+    if let Some(address) = address {
+        app.login_failures.failed(address);
     }
     tokio::time::sleep(Duration::from_secs(1)).await;
     Err(ServiceError::unauthorized("wrong_credentials"))
@@ -113,6 +135,14 @@ async fn start_session(app: &App, user_id: i64) -> ServiceResult<String> {
     sessions::delete_expired(&app.db).await?;
     sessions::insert(&app.db, &sha256_hex(&token), user_id, now() + SESSION_SECS).await?;
     Ok(token)
+}
+
+/// A real hash of a password nobody knows.
+async fn unused_hash() -> anyhow::Result<String> {
+    static HASH: OnceCell<String> = OnceCell::const_new();
+    HASH.get_or_try_init(|| hash_password(random_token()))
+        .await
+        .cloned()
 }
 
 async fn hash_password(password: String) -> anyhow::Result<String> {

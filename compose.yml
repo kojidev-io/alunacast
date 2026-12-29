@@ -7,6 +7,12 @@ services:
     # Time to close RTMP sessions properly.
     stop_grace_period: 30s
     volumes: ["./data:/data"]
+    # The app gets no more rights than it needs. The listed ones let the
+    # entrypoint take over ./data and then drop to an unprivileged user.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "SETGID", "SETUID"]
+    pids_limit: 512
     # Optional stream alerts. Set both in .env.
     environment:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}

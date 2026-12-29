@@ -1,26 +1,19 @@
 /* Tokens and components follow ../../../DESIGN.md. */
 :root {
   color-scheme: light dark;
-  --blue: #2563eb;
-  --blue-hover: #1d4ed8;
-  --blue-active: #1e40af;
+  --blue: var(--ui-primary);
   --nova-dark: #0f172a;
-  /* White text on Spark Red (#EF4444) is only 3.8:1, so fills use one step darker. */
-  --red: #dc2626;
-  --red-hover: #b91c1c;
-  --red-active: #991b1b;
 
-  --page: light-dark(#f8fafc, #0f172a);
-  --surface: light-dark(#ffffff, #0f172a);
-  --subtle: light-dark(#f3f4f6, #1e293b);
-  --text: light-dark(#111827, #f1f5f9);
-  --muted: light-dark(#4b5563, #94a3b8);
-  --border: light-dark(#e5e7eb, #334155);
-  --input-border: light-dark(#d1d5db, #334155);
+  --page: var(--bg-base);
+  --surface: var(--bg-surface);
+  --subtle: var(--bg-subtle);
+  --text: var(--text-primary);
+  --muted: var(--text-secondary);
+  --border: var(--border-color);
   --placeholder: light-dark(#9ca3af, #94a3b8);
-  --accent-text: light-dark(#2563eb, #60a5fa);
-  --accent-subtle: light-dark(#dbeafe, #1e293b);
-  --danger-text: light-dark(#b91c1c, #f87171);
+  --accent-text: var(--ui-primary-text);
+  --accent-subtle: var(--ui-primary-subtle);
+  --danger-text: var(--ui-danger-text);
 
   /* Chart series, checked for contrast and colour blindness on both surfaces. */
   --series-cpu: light-dark(#2563eb, #3b82f6);
@@ -36,6 +29,4 @@
   --anim-base: 200ms ease-in-out;
 
   font: 400 16px/1.6 'Inter Variable', system-ui, sans-serif;
-  background: var(--page);
-  color: var(--text);
 }

@@ -24,5 +24,8 @@ export function toInput(s: number | null | undefined) {
 export const fromInput = (v: FormDataEntryValue | null) =>
   v ? Math.floor(new Date(String(v)).getTime() / 1000) : null
 
+/** A time worth putting back in the form: one that has passed would be refused. */
+export const upcoming = (s: number | null | undefined) => (s && s > Date.now() / 1000 ? s : null)
+
 export const gigabytes = (bytes: number) =>
   bytes < 1e9 ? `${(bytes / 1e6).toFixed(bytes ? 1 : 0)} MB` : `${(bytes / 1e9).toFixed(1)} GB`

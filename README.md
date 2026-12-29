@@ -58,6 +58,8 @@ server {
 
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
+    # Lets the app block one address that keeps guessing the password.
+    proxy_set_header X-Real-IP $remote_addr;
 
     location = /api/auth/login {
         limit_req zone=alunacast_login burst=5 nodelay;
@@ -96,6 +98,7 @@ Wait until it shows **Ready**.
   upload continues where it stopped. Google Drive imports run on the server, so you can close the page.
 - You need free disk space of at least twice the file size, plus 1 GB.
 - A video with a different shape than the chosen orientation is fitted with black bars.
+- If the conversion fails, the upload is kept: press **Try again**, or delete the video to free the space.
 - To change quality or orientation, upload the video again.
 - For Google Drive, share the file as **Anyone with the link** first.
 
@@ -161,6 +164,13 @@ Keep `secret.key` with the database. Without it, saved stream keys cannot be dec
 To update, back up, get the new code, and run `docker compose up -d --build`. Running streams stop for a
 moment and then reconnect, and the video starts again from the beginning.
 
+`--build` reuses cached layers, so FFmpeg and the system libraries stay at the version first installed. About
+once a month, pick up their security fixes with:
+
+```sh
+docker compose build --pull --no-cache && docker compose up -d
+```
+
 ## Troubleshooting
 
 Start with the **Log** button on the stream, and `docker compose logs app` on the server.
@@ -169,7 +179,8 @@ Start with the **Log** button on the stream, and `docker compose logs app` on th
 |---|---|
 | The domain shows "502 Bad Gateway" | Is the app running? `docker compose ps` |
 | Upload fails with status 413 | `client_max_body_size 17m;` is missing from the nginx site |
-| Signing in shows status 429 | Too many attempts. Wait a minute |
+| Signing in shows status 429 | Too many attempts. Wait a minute, or five after ten wrong passwords |
+| "This request came from another site" | Open the panel on its own domain, not inside another page |
 | "Wrong setup token" | Use the latest token in the log |
 | The stream keeps reconnecting | Check the stream key and RTMP URL, then read the stream log |
 | The stream is live here but not on YouTube | Check that the key matches the one in YouTube Studio |

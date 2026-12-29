@@ -47,6 +47,12 @@ pub struct Video {
     pub height: Option<i64>,
     pub error: Option<String>,
     pub created_at: i64,
+    /// Failed, but the upload is still there to try again.
+    #[sqlx(skip)]
+    pub can_retry: bool,
+    /// From 0 to 1 while being converted.
+    #[sqlx(skip)]
+    pub progress: Option<f32>,
     #[sqlx(flatten)]
     #[serde(flatten)]
     pub profile: Profile,

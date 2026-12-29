@@ -1,4 +1,5 @@
 import { CalendarClock, Film, HardDrive, Plus, Radio } from 'lucide-react'
+import { Button } from '@kojidev-io/nirma-ui'
 import { useI18n } from '../i18n'
 import type { Stream, System, Video } from '../api'
 import { LoadChart } from '../components/LoadChart'
@@ -26,7 +27,9 @@ export function DashboardPage({ streams, videos, system, query }: Props) {
           <h1>Dashboard</h1>
           <p className="muted">{t.dashboard.subtitle}</p>
         </div>
-        <a className="button" href="#stream"><Plus /> {t.dashboard.newStream}</a>
+        <Button leftIcon={<Plus />} onClick={() => (location.hash = '#stream')}>
+          {t.dashboard.newStream}
+        </Button>
       </div>
 
       <div className="stats">
@@ -36,7 +39,7 @@ export function DashboardPage({ streams, videos, system, query }: Props) {
           label={t.dashboard.liveStreams}
           value={String(live)}
           badge={troubled ? t.dashboard.troubled(troubled) : t.dashboard.ofTotal(streams.length)}
-          badgeClass={troubled ? 'retrying' : live ? 'live' : ''}
+          badgeTone={troubled ? 'warning' : live ? 'success' : 'default'}
         />
         <StatCard Icon={CalendarClock} tone="violet" label={t.dashboard.scheduled} value={String(scheduled)} />
         <StatCard
@@ -45,7 +48,7 @@ export function DashboardPage({ streams, videos, system, query }: Props) {
           label={t.dashboard.readyVideos}
           value={String(ready)}
           badge={pending ? t.dashboard.processing(pending) : undefined}
-          badgeClass="processing"
+          badgeTone="warning"
         />
         <StatCard
           Icon={HardDrive}
@@ -53,7 +56,7 @@ export function DashboardPage({ streams, videos, system, query }: Props) {
           label={t.dashboard.freeDisk}
           value={system ? gigabytes(system.disk_free) : '–'}
           badge={system ? t.dashboard.used(used) : undefined}
-          badgeClass={used >= 90 ? 'failed' : used >= 75 ? 'retrying' : 'live'}
+          badgeTone={used >= 90 ? 'danger' : used >= 75 ? 'warning' : 'success'}
         />
       </div>
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../src/i18n/en'
-import { elapsed, fromInput, gigabytes, length, toInput } from '../src/lib/format'
+import { elapsed, fromInput, gigabytes, length, toInput, upcoming } from '../src/lib/format'
 
 afterEach(() => vi.useRealTimers())
 
@@ -28,5 +28,12 @@ describe('format', () => {
     expect(fromInput(toInput(at))).toBe(at)
     expect(toInput(null)).toBe('')
     expect(fromInput('')).toBeNull()
+  })
+
+  it('drops a schedule time that has passed, so an old stream can still be saved', () => {
+    vi.useFakeTimers({ now: 1_000_000_000 })
+    expect(upcoming(999_000)).toBeNull()
+    expect(upcoming(1_000_060)).toBe(1_000_060)
+    expect(upcoming(null)).toBeNull()
   })
 })

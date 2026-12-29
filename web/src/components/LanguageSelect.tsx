@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { SegmentedControl } from '@kojidev-io/nirma-ui'
 import { useI18n, type Lang } from '../i18n'
 
 // Drawn here because Windows shows flag emoji as two letters.
@@ -20,28 +21,29 @@ const FLAGS: Record<Lang, ReactNode> = {
   ),
 }
 
-const OPTIONS: { code: Lang; short: string; name: string }[] = [
-  { code: 'en', short: 'EN', name: 'English' },
-  { code: 'id', short: 'ID', name: 'Bahasa Indonesia' },
-]
+const label = (code: Lang, short: string, name: string) => ({
+  value: code,
+  label: (
+    <span title={name}>
+      <span className="flag" aria-hidden="true">{FLAGS[code]}</span>
+      {short}
+    </span>
+  ),
+})
+
+const OPTIONS = [label('en', 'EN', 'English'), label('id', 'ID', 'Bahasa Indonesia')]
 
 export function LanguageSelect() {
   const { lang, t, setLang } = useI18n()
   return (
-    <div className="language" role="group" aria-label={t.language}>
-      {OPTIONS.map(({ code, short, name }) => (
-        <button
-          key={code}
-          type="button"
-          title={name}
-          aria-label={name}
-          aria-pressed={lang === code}
-          onClick={() => setLang(code)}
-        >
-          <span className="flag" aria-hidden="true">{FLAGS[code]}</span>
-          <span>{short}</span>
-        </button>
-      ))}
+    <div className="language">
+      <SegmentedControl
+        size="sm"
+        aria-label={t.language}
+        options={OPTIONS}
+        value={lang}
+        onValueChange={(v) => setLang(v as Lang)}
+      />
     </div>
   )
 }

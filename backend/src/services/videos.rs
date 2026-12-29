@@ -23,6 +23,13 @@ pub async fn list(app: &App) -> ServiceResult<Vec<Video>> {
         let arrived = tokio::fs::metadata(app.upload_path(video.id)).await;
         video.size = arrived.ok().map(|m| m.len() as i64);
     }
+    let converting = *app.converting.lock().unwrap_or_else(|e| e.into_inner());
+    for video in &mut all {
+        video.can_retry = video.status == "failed" && app.upload_path(video.id).exists();
+        video.progress = converting
+            .filter(|(id, _)| *id == video.id && video.status == "processing")
+            .map(|(_, ratio)| ratio);
+    }
     Ok(all)
 }
 
@@ -98,6 +105,16 @@ pub async fn append_chunk(app: &App, id: i64, offset: u64, chunk: &[u8]) -> Serv
         app.media_wake.notify_one();
     }
     Ok(new_len)
+}
+
+/// Prepares a failed video again from the upload that was kept.
+pub async fn retry(app: &App, id: i64) -> ServiceResult<()> {
+    let _guard = app.upload_lock.lock().await;
+    if !app.upload_path(id).exists() || !videos::requeue_failed(&app.db, id).await? {
+        return Err(ServiceError::conflict("cannot_retry"));
+    }
+    app.media_wake.notify_one();
+    Ok(())
 }
 
 pub async fn delete(app: &App, id: i64) -> ServiceResult<()> {

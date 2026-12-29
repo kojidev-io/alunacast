@@ -47,7 +47,9 @@ pub async fn login(
     headers: HeaderMap,
     Json(c): Json<Credentials>,
 ) -> ServiceResult<Response> {
-    let token = auth::login(&app, &c.username, c.password).await?;
+    // Set by nginx; see the site in the README.
+    let address = headers.get("x-real-ip").and_then(|v| v.to_str().ok());
+    let token = auth::login(&app, &c.username, c.password, address).await?;
     Ok(signed_in(&headers, &token))
 }
 

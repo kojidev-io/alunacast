@@ -76,4 +76,12 @@ describe('uploadVideo', () => {
     await expect(uploadVideo(file, () => {})).rejects.toThrow('Not enough disk space')
     expect(fetch).toHaveBeenCalledTimes(1)
   })
+
+  it('stops sending when the upload is cancelled', async () => {
+    const stop = new AbortController()
+    const fetch = server(reply(200, { id: 7 }), reply(200, { offset: 6 }))
+    const done = uploadVideo(file, () => {}, undefined, undefined, { signal: stop.signal, onId: () => stop.abort() })
+    await expect(done).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
 })

@@ -14,6 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     infra::{crypto, db, telegram::Telegram},
+    services::throttle::Throttle,
     workers::{metrics, supervisor},
 };
 
@@ -24,6 +25,9 @@ pub struct Inner {
     pub cipher: crypto::Cipher,
     pub setup_token: String,
     pub login_lock: Mutex<()>,
+    pub login_failures: Throttle,
+    /// Video being converted and how far along it is, from 0 to 1.
+    pub converting: std::sync::Mutex<Option<(i64, f32)>>,
     /// Serialises upload writes and video deletion.
     pub upload_lock: Mutex<()>,
     pub media_wake: Notify,
@@ -64,6 +68,8 @@ impl Inner {
             data_dir: data_dir.to_owned(),
             setup_token: crypto::random_token(),
             login_lock: Mutex::default(),
+            login_failures: Throttle::default(),
+            converting: Default::default(),
             upload_lock: Mutex::default(),
             media_wake: Notify::new(),
             supervisor: supervisor::Supervisor::new(data_dir.join("logs")),

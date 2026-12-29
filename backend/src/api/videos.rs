@@ -85,6 +85,11 @@ pub async fn upload_chunk(
     Ok(Json(json!({ "offset": offset })))
 }
 
+pub async fn retry(State(app): State<App>, Path(id): Path<i64>) -> ServiceResult<StatusCode> {
+    videos::retry(&app, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn delete(State(app): State<App>, Path(id): Path<i64>) -> ServiceResult<StatusCode> {
     videos::delete(&app, id).await?;
     Ok(StatusCode::NO_CONTENT)

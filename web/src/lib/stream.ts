@@ -18,10 +18,13 @@ export const matches = (s: Stream, filter: Filter) => {
 }
 
 export const PLATFORMS = [
-  { name: 'YouTube', url: 'rtmp://a.rtmp.youtube.com/live2' },
+  { name: 'YouTube', url: 'rtmps://a.rtmps.youtube.com/live2' },
   { name: 'Facebook', url: 'rtmps://live-api-s.facebook.com:443/rtmp' },
   { name: '', url: '' }, // any other server
 ]
+
+/** The unencrypted YouTube address older streams were saved with sends the key in the clear. */
+export const secureUrl = (url: string) => (url === 'rtmp://a.rtmp.youtube.com/live2' ? PLATFORMS[0].url : url)
 
 /** A short name for where a stream goes: the platform, or else the server's host. */
 export function destination(rtmpUrl: string) {

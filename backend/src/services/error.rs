@@ -6,6 +6,8 @@ pub enum ServiceError {
     Invalid(String),
     Unauthorized(String),
     Conflict(String),
+    Forbidden(String),
+    TooMany(String),
     NotFound,
     OutOfSpace(String),
     /// Details are only logged.
@@ -23,6 +25,12 @@ impl ServiceError {
     }
     pub fn conflict(msg: impl Into<String>) -> Self {
         Self::Conflict(msg.into())
+    }
+    pub fn forbidden(msg: impl Into<String>) -> Self {
+        Self::Forbidden(msg.into())
+    }
+    pub fn too_many(msg: impl Into<String>) -> Self {
+        Self::TooMany(msg.into())
     }
     pub fn out_of_space(msg: impl Into<String>) -> Self {
         Self::OutOfSpace(msg.into())

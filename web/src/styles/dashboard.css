@@ -5,10 +5,7 @@ h2 { font-size: 16px; line-height: 1.4; margin: 0; }
 .overview .title p { margin: 0; }
 
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
-.stat { display: grid; gap: 4px; align-content: start; }
-.stat-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.stat-label { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.stat-value { font-size: 22px; line-height: 1.4; }
+.stats > * { min-width: 0; }
 .tile { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); }
 .tile.blue { background: #dbeafe; color: #1d4ed8; }
 .tile.violet { background: #ede9fe; color: #6d28d9; }
@@ -51,20 +48,13 @@ details summary { cursor: pointer; font-size: 14px; color: var(--muted); }
 .storage { display: flex; flex-direction: column; gap: 16px; }
 .storage .panel-head { margin-bottom: 0; }
 .meter { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; font-size: 14px; }
-.track { grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: var(--radius-full); background: var(--subtle); }
-.fill { height: 100%; border-radius: var(--radius-full); }
-.fill.blue { background: var(--blue); }
-.fill.orange { background: #f97316; }
-.fill.violet { background: #8b5cf6; }
-.fill.green { background: #22c55e; }
 .more { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; color: var(--accent-text); text-decoration: none; }
 .more .lucide { width: 16px; height: 16px; }
 .storage .more { margin-top: auto; }
 
-/* Tables */
-.table-card { min-width: 0; }
-.table-scroll { overflow-x: auto; }
+/* The short table behind the chart */
+.table-scroll { overflow: auto; }
 .table-scroll.short { margin-top: 8px; max-height: 200px; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
-th { padding: 10px 12px; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--subtle); }
-td { padding: 12px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.table-scroll table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+.table-scroll th, .table-scroll td { padding: 6px 12px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.table-card { min-width: 0; }

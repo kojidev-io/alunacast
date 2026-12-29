@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Stream } from '../src/api'
-import { destination, streamState, studio } from '../src/lib/stream'
+import { PLATFORMS, destination, secureUrl, streamState, studio } from '../src/lib/stream'
 
 const stream = (changes: Partial<Stream>) => ({ desired: 'stopped', runtime: null, ...changes }) as Stream
 
@@ -29,5 +29,13 @@ describe('studio', () => {
   it('links only the platforms we know', () => {
     expect(studio('rtmp://a.rtmp.youtube.com/live2')).toBe('https://studio.youtube.com')
     expect(studio('rtmp://example.org/live')).toBeUndefined()
+  })
+})
+
+describe('secureUrl', () => {
+  it('moves a saved YouTube stream to the encrypted address', () => {
+    expect(secureUrl('rtmp://a.rtmp.youtube.com/live2')).toBe(PLATFORMS[0].url)
+    expect(PLATFORMS[0].url.startsWith('rtmps://')).toBe(true)
+    expect(secureUrl('rtmp://example.org/live')).toBe('rtmp://example.org/live')
   })
 })

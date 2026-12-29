@@ -9,12 +9,18 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+export async function api<T = void>(
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const raw = body instanceof Blob
   const res = await fetch('/api' + path, {
     method,
     headers: body && !raw ? { 'content-type': 'application/json' } : undefined,
     body: raw ? body : body ? JSON.stringify(body) : undefined,
+    signal,
   })
   const text = await res.text()
   if (!res.ok) {

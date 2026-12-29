@@ -96,6 +96,10 @@ export const en = {
     stopped: 'Stopped',
   },
   streams: {
+    confirmStop: (title: string) => `Stop “${title}”?`,
+    confirmStopText: 'The broadcast ends at once, and the platform may close the live event.',
+    copyLog: 'Copy log',
+    copied: 'Copied',
     title: 'Streams',
     new: 'New stream',
     empty: 'No streams yet.',
@@ -119,6 +123,9 @@ export const en = {
     noneInFilter: 'No streams with this status.',
   },
   form: {
+    keyHint: 'YouTube Studio → Go live → Stream tab. Facebook: Live Producer.',
+    showKey: 'Show stream key',
+    saved: 'Stream saved',
     editTitle: 'Edit stream',
     newTitle: 'New stream',
     name: 'Title',
@@ -133,6 +140,15 @@ export const en = {
     loop: 'Loop the video forever',
   },
   videos: {
+    dropTitle: 'Drop videos here, or click to choose',
+    cancelUpload: 'Cancel upload',
+    waiting: 'Waiting',
+    dismiss: 'Dismiss',
+    speed: (rate: string, left: string) => `${rate}/s · ${left} left`,
+    converting: (percent: number) => `Converting · ${percent}%`,
+    retry: 'Try again',
+    noMatch: 'No video matches.',
+    uploadingCount: (n: number) => `Uploading ${n}`,
     title: 'Videos',
     upload: 'Upload video',
     quality: 'Quality',
@@ -166,10 +182,14 @@ export const en = {
   },
   duration: { day: 'd', hour: 'h', minute: 'min' },
   errors: {
+    retry: 'Try again',
     offline: 'Cannot reach the server. Retrying…',
     requestFailed: (status: number) => `Request failed (${status})`,
     /** Keyed by the codes the backend sends. */
     codes: {
+      cross_site_request: 'This request came from another site and was refused',
+      too_many_attempts: 'Too many failed sign-ins. Wait a few minutes',
+      cannot_retry: 'This video cannot be tried again. Upload it again',
       not_found: 'Not found',
       server_error: 'Something went wrong on the server',
       login_required: 'Please sign in',

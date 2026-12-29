@@ -38,8 +38,6 @@ pub async fn serve(uri: Uri) -> Response {
                 mime_guess::from_path(name).first_or_octet_stream().as_ref(),
             ),
             (header::CACHE_CONTROL, cache),
-            (header::X_FRAME_OPTIONS, "DENY"),
-            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         ],
         file.data,
     )

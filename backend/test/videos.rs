@@ -133,3 +133,26 @@ async fn an_interrupted_download_is_reported_not_left_running() {
     assert_eq!(video.error.as_deref(), Some("download_interrupted"));
     assert!(!app.upload_path(id).exists());
 }
+
+#[tokio::test]
+async fn a_failed_video_can_be_retried_while_its_upload_is_kept() {
+    let (app, _dir) = crate::common::app().await;
+    let id =
+        alunacast::repositories::videos::insert_uploading(&app.db, "clip", 3, Default::default())
+            .await
+            .unwrap();
+    alunacast::repositories::videos::mark_failed(&app.db, id, "conversion_failed")
+        .await
+        .unwrap();
+    let gone = alunacast::services::videos::retry(&app, id).await;
+    assert_eq!(crate::common::code(gone), "cannot_retry");
+
+    std::fs::write(app.upload_path(id), b"abc").unwrap();
+    let listed = alunacast::services::videos::list(&app).await.unwrap();
+    assert!(listed[0].can_retry);
+    alunacast::services::videos::retry(&app, id).await.unwrap();
+    let listed = alunacast::services::videos::list(&app).await.unwrap();
+    assert_eq!(listed[0].status, "queued");
+    let again = alunacast::services::videos::retry(&app, id).await;
+    assert_eq!(crate::common::code(again), "cannot_retry");
+}

@@ -11,6 +11,7 @@ mod dev;
 #[cfg(debug_assertions)]
 use {mime_guess as _, rust_embed as _};
 mod error;
+mod guard;
 mod streams;
 mod system;
 mod videos;
@@ -35,6 +36,7 @@ pub fn router(app: App) -> Router {
         .route("/videos/import", post(videos::import_drive))
         .route("/videos/{id}", axum::routing::delete(videos::delete))
         .route("/videos/{id}/thumbnail", get(videos::thumbnail))
+        .route("/videos/{id}/retry", post(videos::retry))
         .route(
             "/videos/{id}/content",
             get(videos::upload_offset)
@@ -70,5 +72,7 @@ pub fn router(app: App) -> Router {
     #[cfg(not(debug_assertions))]
     let router = router.fallback(assets::serve);
 
-    router.with_state(app)
+    router
+        .layer(middleware::from_fn(guard::apply))
+        .with_state(app)
 }

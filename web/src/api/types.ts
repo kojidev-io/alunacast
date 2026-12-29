@@ -12,6 +12,10 @@ export type Video = Profile & {
   width: number | null
   height: number | null
   error: string | null
+  /** Failed, but the upload was kept, so it can be tried again. */
+  can_retry: boolean
+  /** From 0 to 1 while being converted. */
+  progress: number | null
 }
 
 export type Stream = {

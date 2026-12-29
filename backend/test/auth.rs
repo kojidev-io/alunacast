@@ -1,4 +1,4 @@
-use alunacast::services::auth;
+use alunacast::services::{auth, throttle::MAX_FAILURES};
 
 use crate::common::{PASSWORD, admin, app, code};
 
@@ -28,10 +28,12 @@ async fn there_is_only_one_admin() {
 async fn login_and_logout() {
     let (app, _dir) = app().await;
     admin(&app).await;
-    let bad = auth::login(&app, "admin", "wrong-password".into()).await;
+    let bad = auth::login(&app, "admin", "wrong-password".into(), None).await;
     assert_eq!(code(bad), "wrong_credentials");
 
-    let token = auth::login(&app, "admin", PASSWORD.into()).await.unwrap();
+    let token = auth::login(&app, "admin", PASSWORD.into(), None)
+        .await
+        .unwrap();
     assert!(auth::session_valid(&app, Some(&token)).await.unwrap());
     auth::logout(&app, &token).await.unwrap();
     assert!(!auth::session_valid(&app, Some(&token)).await.unwrap());
@@ -42,7 +44,9 @@ async fn login_and_logout() {
 async fn changing_the_password_signs_out_other_devices() {
     let (app, _dir) = app().await;
     let here = admin(&app).await;
-    let elsewhere = auth::login(&app, "admin", PASSWORD.into()).await.unwrap();
+    let elsewhere = auth::login(&app, "admin", PASSWORD.into(), None)
+        .await
+        .unwrap();
 
     let wrong = auth::change_password(&app, &here, "not-it".into(), "new-password-1".into()).await;
     assert_eq!(code(wrong), "wrong_current_password");
@@ -54,9 +58,13 @@ async fn changing_the_password_signs_out_other_devices() {
         .unwrap();
     assert!(auth::session_valid(&app, Some(&here)).await.unwrap());
     assert!(!auth::session_valid(&app, Some(&elsewhere)).await.unwrap());
-    assert!(auth::login(&app, "admin", PASSWORD.into()).await.is_err());
     assert!(
-        auth::login(&app, "admin", "new-password-1".into())
+        auth::login(&app, "admin", PASSWORD.into(), None)
+            .await
+            .is_err()
+    );
+    assert!(
+        auth::login(&app, "admin", "new-password-1".into(), None)
             .await
             .is_ok()
     );
@@ -71,5 +79,20 @@ async fn reset_gives_a_working_password_and_ends_every_session() {
     let (username, password) = auth::reset_password(&app).await.unwrap();
     assert_eq!(username, "admin");
     assert!(!auth::session_valid(&app, Some(&old)).await.unwrap());
-    assert!(auth::login(&app, &username, password).await.is_ok());
+    assert!(auth::login(&app, &username, password, None).await.is_ok());
+}
+
+#[tokio::test]
+async fn an_address_that_keeps_failing_is_blocked_but_others_are_not() {
+    let (app, _dir) = app().await;
+    admin(&app).await;
+    for _ in 0..MAX_FAILURES {
+        app.login_failures.failed("203.0.113.9");
+    }
+    let blocked = auth::login(&app, "admin", PASSWORD.into(), Some("203.0.113.9")).await;
+    assert_eq!(code(blocked), "too_many_attempts");
+    let other = auth::login(&app, "admin", PASSWORD.into(), Some("198.51.100.1")).await;
+    assert!(other.is_ok());
+    let unknown = auth::login(&app, "nobody", PASSWORD.into(), Some("198.51.100.1")).await;
+    assert_eq!(code(unknown), "wrong_credentials");
 }

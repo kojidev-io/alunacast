@@ -32,7 +32,12 @@ pub async fn ready_video(app: &App) -> i64 {
 pub fn code<T>(result: services::error::ServiceResult<T>) -> String {
     use services::error::ServiceError as E;
     match result.err().expect("expected an error") {
-        E::Invalid(c) | E::Unauthorized(c) | E::Conflict(c) | E::OutOfSpace(c) => c,
+        E::Invalid(c)
+        | E::Unauthorized(c)
+        | E::Conflict(c)
+        | E::Forbidden(c)
+        | E::TooMany(c)
+        | E::OutOfSpace(c) => c,
         E::NotFound => "not_found".into(),
         E::Internal(e) => panic!("internal error: {e:#}"),
     }

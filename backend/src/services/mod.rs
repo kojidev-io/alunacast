@@ -5,4 +5,5 @@ pub mod error;
 pub mod health;
 pub mod import;
 pub mod streams;
+pub mod throttle;
 pub mod videos;

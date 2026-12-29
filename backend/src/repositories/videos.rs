@@ -109,6 +109,17 @@ pub async fn mark_failed(db: &SqlitePool, id: i64, error: &str) -> Result<()> {
     Ok(())
 }
 
+/// Puts a failed video back in line. False if it is not a failed one.
+pub async fn requeue_failed(db: &SqlitePool, id: i64) -> Result<bool> {
+    let done = sqlx::query(
+        "UPDATE videos SET status = 'queued', error = NULL WHERE id = ? AND status = 'failed'",
+    )
+    .bind(id)
+    .execute(db)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
 /// False if the video is being processed or no longer exists.
 /// One statement, so it cannot race with `claim_next_queued`.
 pub async fn delete_unless_processing(db: &SqlitePool, id: i64) -> Result<bool> {

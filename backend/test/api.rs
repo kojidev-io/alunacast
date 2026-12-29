@@ -106,3 +106,40 @@ async fn development_root_shows_health_not_the_web_app() {
     assert_eq!(report["database"], true);
     assert_eq!(report["streams_total"], 0);
 }
+
+#[tokio::test]
+async fn writes_from_another_site_are_refused_and_headers_are_strict() {
+    let (app, _dir) = app().await;
+    let session = format!("alunacast_session={}", admin(&app).await);
+    let from = |site: &'static str, method: &'static str| {
+        let request = Request::builder()
+            .method(method)
+            .uri("/api/videos")
+            .header(header::COOKIE, &session)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("sec-fetch-site", site)
+            .header("x-forwarded-proto", "https")
+            .body(Body::from(r#"{"title":"t","size":1}"#))
+            .unwrap();
+        router(app.clone()).oneshot(request)
+    };
+    for site in ["same-site", "cross-site"] {
+        let refused = from(site, "POST").await.unwrap();
+        assert_eq!(refused.status(), 403, "{site}");
+        assert_eq!(body(refused).await["error"], "cross_site_request");
+    }
+    assert_eq!(from("same-origin", "POST").await.unwrap().status(), 200);
+
+    let read = from("cross-site", "GET").await.unwrap();
+    assert_eq!(read.status(), 200);
+    let headers = read.headers();
+    assert!(
+        headers[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .contains("frame-ancestors 'none'")
+    );
+    assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    assert_eq!(headers[header::REFERRER_POLICY], "no-referrer");
+    assert!(headers.contains_key(header::STRICT_TRANSPORT_SECURITY));
+}

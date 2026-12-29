@@ -1,8 +1,9 @@
 import { Plus, Radio } from 'lucide-react'
-import { useI18n } from '../i18n'
 import { useState } from 'react'
+import { Button, EmptyState, FilterChip } from '@kojidev-io/nirma-ui'
+import { useI18n } from '../i18n'
 import type { Stream, Video } from '../api'
-import { StreamRow } from '../components/StreamRow'
+import { StreamCard } from '../components/StreamCard'
 import { StreamForm } from '../components/StreamForm'
 import { FILTERS, matches, type Filter } from '../lib/stream'
 
@@ -21,9 +22,9 @@ export function StreamsPage({ streams, videos, refresh, query }: Props) {
     <section>
       <div className="title">
         <h1>{t.streams.title}</h1>
-        <button disabled={!ready.length} onClick={() => setEditing('new')}>
-          <Plus /> {t.streams.new}
-        </button>
+        <Button leftIcon={<Plus />} disabled={!ready.length} onClick={() => setEditing('new')}>
+          {t.streams.new}
+        </Button>
       </div>
       {editing && (
         <StreamForm
@@ -35,50 +36,34 @@ export function StreamsPage({ streams, videos, refresh, query }: Props) {
           }}
         />
       )}
-      {!streams.length && (
-        <p className="empty">
-          <Radio />
-          {ready.length ? t.streams.empty : t.streams.needVideo}
-        </p>
-      )}
-      {streams.length > 0 && (
-        <div className="filters" role="group" aria-label={t.streams.filterLabel}>
-          {FILTERS.map((f) => (
-            <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {t.streams.filters[f]}
-              <span>{found.filter((s) => matches(s, f)).length}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {streams.length > 0 && (
-        <div className="card stream-table">
-          <table>
-            <thead>
-              <tr>
-                <th>{t.streams.columns.name}</th>
-                <th>{t.streams.columns.platform}</th>
-                <th>{t.streams.columns.schedule}</th>
-                <th>{t.streams.columns.status}</th>
-                <th>{t.streams.columns.actions}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((s) => (
-                <StreamRow
-                  key={s.id}
-                  stream={s}
-                  video={videos.find((v) => v.id === s.video_id)}
-                  refresh={refresh}
-                  onEdit={() => setEditing(s)}
-                />
-              ))}
-              {!shown.length && (
-                <tr><td colSpan={5} className="muted">{needle ? t.table.noMatch : t.streams.noneInFilter}</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+      {!streams.length ? (
+        <EmptyState icon={<Radio />} title={ready.length ? t.streams.empty : t.streams.needVideo} />
+      ) : (
+        <>
+          <div className="filters" role="group" aria-label={t.streams.filterLabel}>
+            {FILTERS.map((f) => (
+              <FilterChip
+                key={f}
+                label={t.streams.filters[f]}
+                count={found.filter((s) => matches(s, f)).length}
+                active={filter === f}
+                onClick={() => setFilter(f)}
+              />
+            ))}
+          </div>
+          <div className="stream-list">
+            {shown.map((s) => (
+              <StreamCard
+                key={s.id}
+                stream={s}
+                video={videos.find((v) => v.id === s.video_id)}
+                refresh={refresh}
+                onEdit={() => setEditing(s)}
+              />
+            ))}
+            {!shown.length && <EmptyState title={needle ? t.table.noMatch : t.streams.noneInFilter} />}
+          </div>
+        </>
       )}
     </section>
   )

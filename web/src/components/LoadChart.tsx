@@ -1,4 +1,5 @@
 import { useState, type PointerEvent } from 'react'
+import { Card } from '@kojidev-io/nirma-ui'
 import { useI18n } from '../i18n'
 import type { Sample } from '../api'
 
@@ -35,7 +36,8 @@ export function LoadChart({ samples }: { samples: Sample[] }) {
   }
 
   return (
-    <div className="card chart">
+    <Card className="chart">
+      <div className="pad">
       <div className="panel-head">
         <h2>{t.chart.title}</h2>
         <div className="legend">
@@ -92,6 +94,7 @@ export function LoadChart({ samples }: { samples: Sample[] }) {
           </details>
         </>
       )}
-    </div>
+      </div>
+    </Card>
   )
 }

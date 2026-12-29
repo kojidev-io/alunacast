@@ -21,9 +21,12 @@ export async function uploadVideo(
   onProgress: (ratio: number) => void,
   profile?: Profile,
   resume?: number,
+  { signal, onId }: { signal?: AbortSignal; onId?: (id: number) => void } = {},
 ) {
+  // Not abortable: an id that never arrives could not be cleaned up.
   const id = resume
     ?? (await api<{ id: number }>('POST', '/videos', { title: titleOf(file), size: file.size, ...profile })).id
+  onId?.(id)
   let offset = 0
   if (resume !== undefined) {
     offset = (await api<{ offset: number }>('GET', `/videos/${id}/content`)).offset
@@ -31,13 +34,15 @@ export async function uploadVideo(
   }
   let tries = 0
   while (offset < file.size) {
+    signal?.throwIfAborted()
     try {
       const chunk = file.slice(offset, offset + CHUNK)
-      const res = await api<{ offset: number }>('PATCH', `/videos/${id}/content?offset=${offset}`, chunk)
+      const res = await api<{ offset: number }>('PATCH', `/videos/${id}/content?offset=${offset}`, chunk, signal)
       offset = res.offset
       tries = 0
       onProgress(offset / file.size)
     } catch (e) {
+      signal?.throwIfAborted()
       const permanent = e instanceof ApiError && e.status < 500 && e.status !== 409
       if (permanent || ++tries >= MAX_TRIES) throw e
       await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** tries, 15000)))
